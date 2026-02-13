@@ -1,0 +1,299 @@
+## Problem: The Twin-Dial Caravan Route
+
+In the Clockwork Kingdom, an engineer must configure a caravan route consisting of **n** checkpoints, visited in the fixed order:
+
+\[
+C_1 \rightarrow C_2 \rightarrow \dots \rightarrow C_n.
+\]
+
+Each checkpoint has **two dials**: an **Amber** dial and an **Azure** dial.  
+You are given **2n numbered gear-cores** \(b_1, b_2, \dots, b_{2n}\). Even if some numbers are equal, **gear-cores are still distinct because their input positions differ**.
+
+You must place each gear-core into **exactly one** of the **2n dial slots**:
+
+- Amber slots: \(A_1, A_2, \dots, A_n\)
+- Azure slots: \(Z_1, Z_2, \dots, Z_n\)
+
+So checkpoint \(C_i\) ends up with dials \((A_i, Z_i)\).
+
+The travel energy between consecutive checkpoints is:
+
+\[
+|A_i - A_{i-1}| + |Z_i - Z_{i-1}|
+\quad\text{for } i=2..n
+\]
+
+Total energy is the sum over the whole route.
+
+For each test case, output:
+
+1. the **minimum possible total energy**;
+2. the **number of distinct placements** achieving that minimum, modulo \(10^9+7\).
+
+Two placements are considered different if **some input gear-core** is put into a different dial slot.
+
+---
+
+### Input Format
+- First line: integer \(t\) — number of test cases.
+- For each test case:
+  - First line: integer \(n\) (\(n \ge 2\))
+  - Second line: \(2n\) integers \(b_1..b_{2n}\)
+
+### Output Format
+For each test case, print:
+```
+min_energy ways
+```
+with `ways` modulo \(10^9+7\).
+
+### Constraints
+- \(1 \le t \le 2\cdot 10^5\)
+- \(0 \le b_i \le 10^9\)
+- \(\sum (2n)\) over all test cases \(\le 2\cdot 10^5\)
+
+---
+
+## Sample
+
+### Input
+```
+3
+2
+1 3 5 7
+3
+1 2 2 2 3 4
+2
+5 5 5 5
+```
+
+### Output
+```
+4 8
+3 72
+0 24
+```
+
+---
+
+## Editorial (How to solve)
+
+Let \(m=2n\). Sort the multiset of values:
+
+\[
+S_0 \le S_1 \le \dots \le S_{m-1}.
+\]
+
+### 1) Separating Amber and Azure costs
+Total energy is:
+
+\[
+\sum_{i=2}^n |A_i-A_{i-1}| \;+\; \sum_{i=2}^n |Z_i-Z_{i-1}|.
+\]
+
+So we can:
+1. choose which \(n\) values go to Amber (multiset \(X\)) and which \(n\) go to Azure (multiset \(Y\));
+2. arrange each dial sequence order.
+
+#### 1D Lemma
+For any multiset \(T\) of size \(n\),
+\[
+\min_{\text{ordering}} \sum_{i=2}^{n} |t_i-t_{i-1}| = \max(T)-\min(T).
+\]
+Achieved by sorting nondecreasing (or nonincreasing).
+
+So for a split \((X,Y)\), the best total energy is:
+\[
+(\max X-\min X) + (\max Y-\min Y).
+\]
+
+Therefore we only need to minimize the **sum of two ranges**.
+
+---
+
+### 2) Minimum possible energy
+Claim:
+\[
+\boxed{\text{min\_energy} = (S_{n-1}-S_0) + (S_{m-1}-S_n)}.
+\]
+
+**Why this is optimal:**  
+Take any split into two size-\(n\) groups \(X,Y\). One group contains \(S_0\); call it \(X\), so \(\min X=S_0\). Because \(X\) has \(n\) elements including the smallest, its maximum is at least \(S_{n-1}\). Similarly the other group’s minimum is at most \(S_n\). Checking where the global maximum goes yields the stated lower bound, and the split
+
+- \(X = \{S_0,\dots,S_{n-1}\}\),
+- \(Y = \{S_n,\dots,S_{m-1}\}\)
+
+achieves it.
+
+---
+
+### 3) Counting how many optimal placements exist
+
+Placements are based on **distinct gear-cores**, but it’s easier to count in two layers:
+
+#### 3.1) “Duplicate swapping” factor
+If a value \(v\) occurs \(cnt(v)\) times, then in any fixed optimal value-layout, the \(cnt(v)\) distinct occurrences can be permuted among those slots in \(cnt(v)!\) ways.
+
+So every optimal layout gets multiplied by:
+\[
+\text{baseWays}=\prod_v cnt(v)! \pmod{MOD}.
+\]
+
+This factor depends only on the input multiset.
+
+#### 3.2) Count optimal value-layouts (“patterns”)
+Now count the number of optimal **value sequences** assigned to \((A_1..A_n)\) and \((Z_1..Z_n)\), treating equal values as indistinguishable.
+
+For any group \(T\):
+- if all values in \(T\) are equal ⇒ only 1 optimal direction;
+- otherwise ⇒ 2 optimal directions (nondecreasing / nonincreasing).
+
+Let \(d = S_n - S_{n-1}\).
+
+**Case 1: all values equal** (\(S_0=S_{m-1}\))  
+Only one value-layout:
+- `patterns = 1`
+
+**Case 2: strict split gap** (\(d>0\))  
+The optimal groups are forced (up to swapping Amber/Azure):
+- Low = \(S_0..S_{n-1}\), High = \(S_n..S_{m-1}\)
+
+Let:
+- `dirLow = 1` if \(S_0=S_{n-1}\) else `2`
+- `dirHigh = 1` if \(S_n=S_{m-1}\) else `2`
+
+Swapping Amber/Azure gives factor 2:
+\[
+\text{patterns} = 2 \cdot dirLow \cdot dirHigh.
+\]
+
+**Case 3: no gap** (\(d=0\))  
+Let \(B=S_{n-1}=S_n\). Count:
+- \(l\) = number of elements \(<B\)
+- \(e\) = number of elements \(=B\)
+- \(g\) = number of elements \(>B\)
+
+A “boundary-at-\(B\)” optimal split always exists; it contributes:
+\[
+\text{patternsA} = 2 \cdot dirLow \cdot dirHigh
+\]
+where:
+- `dirLow = 1` iff \(l=0\) else 2
+- `dirHigh = 1` iff \(g=0\) else 2
+
+Additionally, if \(l>0\), \(g>0\), and \(e\ge n\), there is a second type: one dial gets all \(B\) (range 0), the other gets everything else (range global). That adds:
+- 2 choices for which dial is constant × 2 directions for the non-constant dial = 4 patterns.
+
+So:
+\[
+\text{patterns} = \text{patternsA} + \begin{cases}
+4 & (e\ge n \land l>0 \land g>0)\\
+0 & \text{otherwise}
+\end{cases}
+\]
+
+Finally:
+\[
+\boxed{\text{ways} = \text{patterns} \cdot \text{baseWays} \bmod (10^9+7)}.
+\]
+
+---
+
+### Complexity
+Per test case: sorting \(O(2n\log(2n))\), counting \(O(2n)\).  
+Overall: \(O(S\log S)\) where \(S=\sum (2n)\le 2\cdot 10^5\).
+
+---
+
+## Reference Code (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+static const long long MOD = 1000000007LL;
+
+struct Factorials {
+    vector<long long> fact{1}; // fact[0] = 1
+    void ensure(int n) {
+        if ((int)fact.size() > n) return;
+        int cur = (int)fact.size() - 1;
+        fact.resize(n + 1);
+        for (int i = cur + 1; i <= n; i++) {
+            fact[i] = fact[i - 1] * i % MOD;
+        }
+    }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int t;
+    cin >> t;
+
+    Factorials F;
+
+    while (t--) {
+        int n;
+        cin >> n;
+        int m = 2 * n;
+
+        vector<long long> s(m);
+        for (int i = 0; i < m; i++) cin >> s[i];
+        sort(s.begin(), s.end());
+
+        // Minimum possible energy
+        long long minEnergy = (s[n - 1] - s[0]) + (s[m - 1] - s[n]);
+
+        // baseWays = product of factorials of multiplicities
+        F.ensure(m);
+        long long baseWays = 1;
+        for (int i = 0; i < m; ) {
+            int j = i;
+            while (j < m && s[j] == s[i]) j++;
+            int cnt = j - i;
+            baseWays = baseWays * F.fact[cnt] % MOD;
+            i = j;
+        }
+
+        long long patterns = 0;
+
+        if (s[0] == s[m - 1]) {
+            // Everything equal
+            patterns = 1;
+        } else if (s[n] > s[n - 1]) {
+            // Strict gap between the two halves
+            int dirLow  = (s[0] == s[n - 1]) ? 1 : 2;
+            int dirHigh = (s[n] == s[m - 1]) ? 1 : 2;
+            patterns = 2LL * dirLow % MOD * dirHigh % MOD;
+        } else {
+            // Zero gap: s[n-1] == s[n] == B
+            long long B = s[n - 1];
+
+            int l = (int)(lower_bound(s.begin(), s.end(), B) - s.begin()); // <B
+            int r = (int)(upper_bound(s.begin(), s.end(), B) - s.begin()); // >B starts
+            int e = r - l;     // =B
+            int g = m - r;     // >B
+
+            int dirLow  = (l == 0) ? 1 : 2;
+            int dirHigh = (g == 0) ? 1 : 2;
+
+            // Split "around B" (plus swapping Amber/Azure)
+            patterns = 2LL * dirLow % MOD * dirHigh % MOD;
+
+            // Extra optimal family: one dial all B, the other dial gets the rest
+            if (e >= n && l > 0 && g > 0) {
+                patterns = (patterns + 4) % MOD;
+            }
+        }
+
+        long long ways = patterns * baseWays % MOD;
+        cout << minEnergy << " " << ways << "\n";
+    }
+
+    return 0;
+}
+```
+
+If you want, I can also provide a brute-force verifier for small \(n\) to test the formula automatically.

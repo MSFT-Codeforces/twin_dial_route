@@ -1,0 +1,9 @@
+- Codeforces — **1661A: Array Balancing** ([codeforces.com](https://codeforces.com/problemset/problem/1661/A?utm_source=openai))  
+  ```text
+  https://codeforces.com/problemset/problem/1661/A
+  ```
+
+- Codeforces — **1637D: Yet Another Minimization Problem** ([mirror.codeforces.com](https://mirror.codeforces.com/problemset/problem/1637/D?utm_source=openai))  
+  ```text
+  https://codeforces.com/problemset/problem/1637/D
+  ```

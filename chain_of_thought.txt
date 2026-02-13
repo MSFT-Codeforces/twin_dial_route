@@ -1,0 +1,161 @@
+**[section_01]**
+Clarify the entities (gear-cores, slots, checkpoints) and what exactly must be optimized and counted.
+**[atomic_01_01]**
+Each test case provides an integer $n$ and then $2n$ integers $b_1,b_2,\dots,b_{2n}$. These represent $2n$ gear-cores that must be placed into $2n$ labeled dial slots: Amber slots $A_1,\dots,A_n$ and Azure slots $Z_1,\dots,Z_n$. After placement, checkpoint $C_i$ contains the pair of values $(A_i,Z_i)$.
+**[atomic_01_02]**
+Gear-cores are distinct by their input positions. So if $b_p=b_q$ but $p \ne q$, swapping these two gear-cores between slots creates a different placement and must be counted as a different way. This “distinctness even with equal values” affects only the counting, not the energy computation.
+**[atomic_01_03]**
+The checkpoints are visited in the fixed order $C_1 \rightarrow C_2 \rightarrow \dots \rightarrow C_n$. The energy paid for moving from checkpoint $C_{i-1}$ to $C_i$ (for $i=2,\dots,n$) is
+$$|A_i-A_{i-1}| + |Z_i-Z_{i-1}|.$$
+There is no energy term involving $A_i$ with $Z_i$, and there is no wrap-around from $C_n$ to $C_1$.
+**[atomic_01_04]**
+The total energy is the sum of those $n-1$ transition costs. For each test case, we must output (1) the minimum achievable total energy over all placements, and (2) the number of distinct placements that achieve this minimum, taken modulo $10^9+7$.
+**[atomic_01_05]**
+The output format is one line per test case:
+`min_energy ways`.
+`min_energy` should be treated as a 64-bit integer because it is a sum of absolute differences. `ways` is reduced modulo $10^9+7$.
+**[atomic_01_06]**
+The constraints include a large number of test cases, but the total input size is bounded by $\sum (2n) \le 2 \cdot 10^5$. This implies we should think in terms of total work proportional to the overall number of values read across all tests.
+
+---
+
+**[section_02]**
+List edge cases and test scenarios that must be handled correctly, without discussing solution methods.
+**[atomic_02_01]**
+Minimum size case: $n=2$ (exactly four gear-cores). There is only one transition cost:
+$$|A_2-A_1| + |Z_2-Z_1|.$$
+Any reasoning that implicitly assumes multiple transitions must still remain correct here.
+**[atomic_02_02]**
+All values equal: $b_1=\dots=b_{2n}$. Then every absolute difference is $0$, so the minimum energy must be $0$. For counting, every bijection from the $2n$ distinct gear-cores to the $2n$ labeled slots is optimal, so the number of optimal placements is $(2n)!$ modulo $10^9+7$.
+**[atomic_02_03]**
+All values distinct: there are no duplicate-based multiplicities from equal values, but there may still be multiple optimal placements due to multiple equally good arrangements of the same set of values across the two dials.
+**[atomic_02_04]**
+Heavy duplicates concentrated at one value: for example, many copies of some value $B$ along with a few smaller and larger values. This can create many optimal placements, and it is easy to undercount or double-count when a dial sequence becomes constant (range $0$).
+**[atomic_02_05]**
+Boundary-equality scenario: after sorting, the $n$-th and $(n+1)$-th smallest values might be equal. This is a frequent source of special behavior because elements equal to that boundary can be distributed between the two dials in multiple ways while keeping the same minimum energy.
+**[atomic_02_06]**
+Degenerate dial ranges: one dial might receive $n$ equal values, yielding an energy contribution of $0$ for that dial. In such cases, reversing the sequence does not create a new value-sequence, so “two directions” might collapse into one and must not be double-counted.
+**[atomic_02_07]**
+Modulo and overflow: the number of optimal placements can be extremely large (involving factorials). The counting must use modular arithmetic with modulus $10^9+7$, and intermediate products should be done in 64-bit before applying modulo reduction.
+
+---
+
+**[section_03]**
+Implementing brute force placement enumeration to match the definition and expose infeasibility.
+**[atomic_03_01]**
+The most naive plan is to enumerate every possible placement of the $2n$ distinct gear-cores into the $2n$ labeled slots $(A_1,\dots,A_n,Z_1,\dots,Z_n)$. This directly models the statement: every gear-core goes to exactly one slot, and every slot gets exactly one gear-core.
+**[atomic_03_02]**
+For each placement, compute the total energy by explicitly summing
+$$\sum_{i=2}^n \left(|A_i-A_{i-1}| + |Z_i-Z_{i-1}|\right).$$
+Then track the smallest energy encountered and count how many placements achieve it.
+**[atomic_03_03]**
+This brute force automatically counts “distinctness by input index” correctly, including when values are equal, because it permutes the actual gear-cores rather than just values. That makes it a reliable oracle for very small $n$ when validating later formulas.
+**[atomic_03_04]**
+The number of placements is $(2n)!$, which grows far too quickly. For example, when $n=6$ there are $12! \approx 4.79 \cdot 10^8$ placements, and each requires evaluating $O(n)$ transitions. This is already beyond practical limits.
+**[atomic_03_05]**
+Time complexity is $O((2n)! \cdot n)$ per test case, and space complexity is $O(n)$ for storing one placement. This does not fit the constraints in any form and fails even for moderate $n$.
+**[atomic_03_06]**
+This failure motivates reducing the search space by factoring the problem: instead of enumerating all slot assignments, try to reason about what aspects of a placement actually influence the energy, and compress away the irrelevant degrees of freedom.
+
+---
+
+**[section_04]**
+Refining by separating dials and optimizing orderings, but still failing due to exponential splits.
+**[atomic_04_01]**
+A first structural observation is that the total energy is the sum of two independent parts:
+$$\sum_{i=2}^n |A_i-A_{i-1}| \quad+\quad \sum_{i=2}^n |Z_i-Z_{i-1}|.$$
+This suggests splitting the problem into: choose which $n$ values go to Amber and which $n$ go to Azure, then order each dial sequence to minimize its own 1D travel cost.
+**[atomic_04_02]**
+For any multiset $T$ of size $n$, the minimum of $\sum_{i=2}^n |t_i-t_{i-1}|$ over all orderings is achieved by a monotone ordering and equals
+$$\max(T)-\min(T).$$
+This collapses the internal ordering search from $n!$ orderings down to “essentially one monotone arrangement” (or two directions when not all equal).
+**[atomic_04_03]**
+Under this lemma, a split into two size-$n$ multisets $(X,Y)$ has best possible energy
+$$(\max(X)-\min(X)) + (\max(Y)-\min(Y)).$$
+So the problem becomes: pick $X$ (and implicitly $Y$) to minimize the sum of ranges.
+**[atomic_04_04]**
+A direct attempt is to enumerate all size-$n$ subsets $X$ of the $2n$ items and compute the above range sum. There are $\binom{2n}{n}$ such subsets, which is still enormous for large $n$.
+**[atomic_04_05]**
+Time complexity remains exponential: even if range computation is optimized, the enumeration cost is $\Theta\!\left(\binom{2n}{n}\right) \approx \Theta\!\left(\frac{4^n}{\sqrt{n}}\right)$ per test case. Space complexity can be kept at $O(n)$, but time still fails the constraints.
+**[atomic_04_06]**
+This approach is a strict improvement over $(2n)!$ brute force, but it remains infeasible. The next refinement must avoid iterating over all splits and instead characterize the optimal split(s) in a much smaller family.
+
+---
+
+**[section_05]**
+Attempting polynomial-time split heuristics based on sorted positions, then rejecting them as too slow or incomplete for counting.
+**[atomic_05_01]**
+Since only the minimum and maximum of each dial group affect the energy, sorting the $2n$ values as $S_0 \le \dots \le S_{2n-1}$ tempts us to restrict attention to “structured” splits, such as taking some contiguous block of length $n$ for one dial and the rest for the other.
+**[atomic_05_02]**
+One polynomial attempt is to try many candidate splits determined by indices in the sorted array and compute the resulting range sums quickly (via precomputed extrema). Depending on how candidates are defined, this can lead to an $O(m^2)$ scan over pairs of boundaries, where $m=2n$.
+**[atomic_05_03]**
+Even though $O(m^2)$ is asymptotically better than exponential enumeration, it is still infeasible for $m$ up to $2 \cdot 10^5$ (on the order of $10^{10}$ operations). Space might remain $O(m)$, but time fails.
+**[atomic_05_04]**
+More importantly, “contiguous split” heuristics are not obviously correct for counting optimal placements. When there are duplicates near a boundary value, there can be many equally optimal splits that distribute equal values across the two dials without changing minima/maxima, and an index-based restriction risks missing valid optimal configurations.
+**[atomic_05_05]**
+So this attempt fails in two ways: (1) too slow if it truly scans $O(m^2)$ candidates, and (2) conceptually incomplete for counting if it restricts split structure without proof.
+**[atomic_05_06]**
+This pushes us toward a stronger characterization: determine the minimum energy using order statistics (specific positions in the sorted list), and then count all optimal configurations via a careful, proof-driven case analysis that explicitly handles duplicates.
+
+---
+
+**[section_06]**
+Deriving a sort-based $O(n \log n)$ solution and counting optimal placements using multiplicities and boundary cases.
+**[atomic_06_01]**
+Start by sorting the $2n$ values:
+$$S_0 \le S_1 \le \dots \le S_{2n-1}.$$
+Sorting provides direct access to the critical order statistics around positions $0$, $n-1$, $n$, and $2n-1$, which control unavoidable minima and maxima in any size-$n$ grouping.
+**[atomic_06_02]**
+To reason about the minimum energy, focus on the fact that for any size-$n$ multiset $T$, the best possible 1D dial cost is $\max(T)-\min(T)$. Therefore the best total energy over a split is the sum of the two groups’ ranges, and we only need to understand what range sums are achievable.
+**[atomic_06_03]**
+A lower-bound argument uses “forced extremes”: whichever dial contains the global minimum $S_0$ has $n-1$ additional elements, so its maximum cannot be smaller than $S_{n-1}$. Similarly, constraints on the other dial’s minimum relative to $S_n$ and where the global maximum lands force a combined lower bound that matches the construction of putting the $n$ smallest together and the $n$ largest together.
+**[atomic_06_04]**
+This yields the minimum possible energy:
+$$\text{minEnergy} = (S_{n-1}-S_0) + (S_{2n-1}-S_n).$$
+A split that achieves it is: one dial gets $\{S_0,\dots,S_{n-1}\}$ and the other gets $\{S_n,\dots,S_{2n-1}\}$ (with the understanding that duplicates may allow additional optimal splits in some cases).
+**[atomic_06_05]**
+Counting optimal placements is easier if we separate “indistinguishable value-patterns” from “which identical-looking gear-core goes where”. If a value $v$ occurs $\text{cnt}(v)$ times, then for any fixed optimal value-pattern, those $\text{cnt}(v)$ distinct gear-cores can be permuted among the slots that contain value $v$ in exactly $\text{cnt}(v)!$ ways.
+**[atomic_06_06]**
+Therefore define
+$$\text{baseWays} = \prod_v (\text{cnt}(v)!) \bmod (10^9+7).$$
+Then compute $\text{patterns}$ = number of optimal value-patterns when equal values are indistinguishable, and finally
+$$\text{ways} = \text{patterns} \cdot \text{baseWays} \bmod (10^9+7).$$
+**[atomic_06_07]**
+To compute $\text{patterns}$, use two facts:
+- For a dial group with all equal values, there is exactly $1$ monotone direction.
+- Otherwise there are $2$ monotone directions (nondecreasing or nonincreasing).
+Also, swapping the entire Amber and Azure assignments always produces another placement with the same energy, contributing a factor of $2$ when the two dial groups are not identical in role.
+**[atomic_06_08]**
+Let $d = S_n - S_{n-1}$.
+- If $S_0=S_{2n-1}$ (all values equal), then $\text{patterns}=1$.
+- If $d>0$ (strict gap), the optimal groups are forced up to swapping dials: low half and high half. Let $\text{dirLow}=1$ if $S_0=S_{n-1}$ else $2$, and $\text{dirHigh}=1$ if $S_n=S_{2n-1}$ else $2$. Then
+$$\text{patterns} = 2 \cdot \text{dirLow} \cdot \text{dirHigh}.$$
+- If $d=0$, let $B=S_{n-1}=S_n$, and count $l=\#\{S_i<B\}$, $e=\#\{S_i=B\}$, $g=\#\{S_i>B\}$. With $\text{dirLow}=1$ if $l=0$ else $2$ and $\text{dirHigh}=1$ if $g=0$ else $2$, a “split around $B$” contributes $2 \cdot \text{dirLow} \cdot \text{dirHigh}$. Additionally, if $e \ge n \land l>0 \land g>0$, an extra family exists where one dial is all $B$ and the other dial gets all non-$B$ values, contributing $4$ more patterns.
+**[atomic_06_09]**
+Complexity: sorting dominates at $O((2n)\log(2n))$ time per test case, with linear passes for counting multiplicities and locating $l,e,g$. Space complexity is $O(2n)$ to store and sort the values. Over all test cases, this fits the bound $\sum (2n) \le 2 \cdot 10^5$.
+
+---
+
+**[section_07]**
+Perform correctness and robustness checks, focusing on corner cases and implementation pitfalls rather than new algorithms.
+**[atomic_07_01]**
+Sanity-check the minEnergy formula on extreme distributions:
+- All equal: $S_{n-1}-S_0=0$ and $S_{2n-1}-S_n=0$, so minEnergy $=0$ as required.
+- Strictly increasing: minEnergy becomes the sum of the ranges of the lower and upper halves, matching the idea that each dial’s best path cost equals its range.
+- Boundary equal ($S_{n-1}=S_n$): the formula remains valid and does not rely on a strict separation.
+**[atomic_07_02]**
+Confirm that “distinct placements” are correctly modeled by $\text{baseWays}=\prod_v \text{cnt}(v)!$. This is essential: with duplicates, counting only value-patterns would undercount by large factorial factors, and the statement explicitly says input positions make equal values distinct.
+**[atomic_07_03]**
+Ensure direction counting does not double-count constant sequences. If a dial’s assigned values are all equal, reversing the sequence does not change anything, so the direction factor must be $1$ (not $2$). This is why the direction factors depend on whether there exists a strictly smaller/greater element within that dial’s multiset.
+**[atomic_07_04]**
+Recheck the boundary-equality ($d=0$) case with a focused mental test: when there are enough copies of $B$ (i.e., $e \ge n$) and there exist values on both sides ($l>0$ and $g>0$), then it is possible for one dial to be constant at $B$ while the other spans from the global minimum to the global maximum, preserving the same minEnergy. Missing this condition leads to wrong counts.
+**[atomic_07_05]**
+Factorial handling must be global across test cases: because $\sum (2n)$ is bounded, it is efficient and safe to precompute factorials up to the maximum needed value once, and then reuse them for computing each $\text{cnt}(v)!$ under modulo $10^9+7$.
+**[atomic_07_06]**
+Use 64-bit arithmetic for energy computations: differences like $(10^9-0)$ are safe in 32-bit, but summing multiple terms and keeping general safety across languages and platforms is best done with 64-bit integers.
+**[atomic_07_07]**
+A practical verification plan is to compare the derived `(minEnergy, ways)` against brute force for small $n$ (such as $n \le 4$) across random inputs, plus targeted adversarial cases:
+- all equal values,
+- many duplicates at a boundary value,
+- cases with $l=0$ or $g=0$ to force $\text{dirLow}=1$ or $\text{dirHigh}=1$,
+- strictly increasing values to eliminate duplicate-related effects.

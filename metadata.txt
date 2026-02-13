@@ -1,0 +1,9 @@
+# Metadata
+**Category:** - Coding
+**Topic:** - Competitive Programming
+**Subtopic:** - ["Sorting Algorithms", "Greedy Algorithms", "Arrays and Lists", "Algorithm Complexity and Big O Notation"]
+**Difficulty:** - Hard
+**Languages:** - C++
+**Number of Approaches:** - 4, ($O((2n)!\cdot n)$ -> $O\left(\binom{2n}{n}\right)$ -> $O((2n)^2)$ -> $O(2n\log(2n))$)
+**Number of Chains:** - 7
+**Model-Breaking:** - True

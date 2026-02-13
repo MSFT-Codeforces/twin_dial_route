@@ -1,0 +1,323 @@
+## Problem: Counting Optimal Ordered Manhattan Paths
+
+You are given `2n` integers `a1, a2, …, a2n`.  
+**Elements are distinguishable by their input positions**, even if some values are equal.
+
+You must build an **ordered** list of `n` points:
+
+`P1 = (x1, y1), P2 = (x2, y2), …, Pn = (xn, yn)`
+
+by assigning each of the `2n` input elements to **exactly one** of the `2n` coordinate slots `{x1..xn, y1..yn}`. Every input element must be used exactly once.
+
+The path is fixed as `P1 → P2 → … → Pn`. Its length is
+
+\[
+\sum_{i=2}^{n}\left(|x_i-x_{i-1}|+|y_i-y_{i-1}|\right).
+\]
+
+For each test case, output:
+
+1. the minimum possible path length;
+2. the number of different assignments achieving that minimum, modulo \(10^9+7\).
+
+Two assignments are different if some input element is assigned to a different coordinate slot.
+
+---
+
+### Input Format
+- The first line contains an integer `t` — the number of test cases.
+- For each test case:
+  - The first line contains an integer `n` (`2 ≤ n`).
+  - The second line contains `2n` integers.
+
+### Output Format
+For each test case print one line containing two integers:
+`min_length ways`  
+where `ways` is taken modulo \(10^9+7\).
+
+### Constraints
+- \(1 \le t \le 2\cdot 10^5\)
+- \(2 \le n\)
+- \(0 \le a_i \le 10^9\)
+- \(\sum (2n)\) over all test cases \(\le 2\cdot 10^5\)
+
+---
+
+## Editorial
+
+Let `m = 2n` and let the sorted array be:
+\[
+A_0 \le A_1 \le \dots \le A_{m-1}.
+\]
+
+### 1) Reduce to splitting into two groups and ordering them
+
+The length is:
+\[
+\sum_{i=2}^{n}|x_i-x_{i-1}| \;+\; \sum_{i=2}^{n}|y_i-y_{i-1}|.
+\]
+
+So we can decide which `n` values go to the `x`-slots (multiset \(X\)) and which `n` values go to the `y`-slots (multiset \(Y\)), and then order each coordinate sequence.
+
+**Lemma (1D).** For any multiset \(S\) of size \(n\),
+\[
+\min_{\text{permutations }(s_1..s_n)} \sum_{i=2}^{n}|s_i-s_{i-1}| \;=\; \max(S)-\min(S),
+\]
+achieved by ordering nondecreasing (or nonincreasing). Moreover, as a **value-sequence** (equal values indistinguishable), the optimum is:
+- unique if all values in \(S\) are equal;
+- otherwise exactly two: nondecreasing and nonincreasing.
+
+Therefore, for a split into \(X,Y\),
+\[
+\text{best length} = (\max X-\min X) + (\max Y-\min Y).
+\]
+
+So we must minimize the sum of the two ranges.
+
+---
+
+### 2) Minimum possible length
+
+We claim:
+\[
+\boxed{\text{min\_length} = (A_{n-1}-A_0) + (A_{m-1}-A_n)}.
+\]
+
+#### Lower bound (for all partitions)
+Take any partition into two size-`n` multisets \(X,Y\). Assume \(A_0 \in X\) (otherwise swap names), so \(\min X = A_0\).
+
+- Since \(|X|=n\) and it contains \(A_0\), its maximum must satisfy:
+  \[
+  \max X \ge A_{n-1}.
+  \]
+  (Otherwise all elements of \(X\) would lie among the first \(n-1\) positions.)
+
+- Since \(|Y|=n\), its minimum must satisfy:
+  \[
+  \min Y \le A_n.
+  \]
+  (Otherwise all elements of \(Y\) would lie among the last \(n-1\) positions.)
+
+Now consider where the global maximum \(A_{m-1}\) lies:
+
+- If \(A_{m-1}\in Y\), then
+  \[
+  \max X-\min X \ge A_{n-1}-A_0,\quad \max Y-\min Y \ge A_{m-1}-A_n,
+  \]
+  so the sum is at least \((A_{n-1}-A_0) + (A_{m-1}-A_n)\).
+
+- If \(A_{m-1}\in X\), then \(\max X-\min X \ge A_{m-1}-A_0\) and \(\max Y-\min Y \ge 0\), hence
+  \[
+  (\max X-\min X)+(\max Y-\min Y)\ge A_{m-1}-A_0
+  \ge (A_{n-1}-A_0)+(A_{m-1}-A_n),
+  \]
+  because \(A_{n-1}\le A_n\).
+
+So the sum of ranges is always at least \((A_{n-1}-A_0) + (A_{m-1}-A_n)\).
+
+#### Achievability
+Let \(X = \{A_0,\dots,A_{n-1}\}\) and \(Y=\{A_n,\dots,A_{m-1}\}\). Then:
+\[
+\max X-\min X = A_{n-1}-A_0,\quad \max Y-\min Y = A_{m-1}-A_n,
+\]
+so the bound is achieved and is optimal.
+
+---
+
+### 3) Counting the number of optimal assignments
+
+An **assignment** maps each *distinguishable* input element to a slot among `{x1..xn, y1..yn}`.
+
+We count via:
+\[
+\text{ways} = (\#\text{optimal value-patterns})\times(\#\text{ways to place distinguishable equal elements}).
+\]
+
+#### 3.1) Distinguishable occurrences factor: \(\prod_v cnt(v)!\)
+Fix a **value-pattern**, meaning the exact values in all slots `(x1..xn, y1..yn)`.
+
+For each value `v` that occurs `cnt(v)` times in the input, exactly `cnt(v)` slots in the pattern contain value `v`. The number of bijections from the distinguishable occurrences of `v` to these slots is `cnt(v)!`. Multiplying independently over all values gives:
+\[
+\text{baseWays}=\prod_v cnt(v)! \pmod{MOD}.
+\]
+This factor is the same for every value-pattern.
+
+So we only need the number of optimal value-patterns, called `patterns`.
+
+#### 3.2) Counting optimal value-patterns
+
+For a size-`n` multiset \(S\), define:
+- `dir(S) = 1` if all values in \(S\) are equal (range 0),
+- otherwise `dir(S) = 2` (nondecreasing or nonincreasing).
+
+Let \(d = A_n - A_{n-1}\).
+
+---
+
+**Case 1: all values equal** (`A0 == A[m-1]`).  
+Only one value-pattern (all slots equal), so:
+- `patterns = 1`.
+
+---
+
+**Case 2: strict middle gap** (`d > 0`).  
+Then the optimal multiset split is unique up to swapping x/y:
+- `Low = A[0..n-1]`,
+- `High = A[n..m-1]`.
+
+Let:
+- `dirLow = 1 if A[0]==A[n-1] else 2`,
+- `dirHigh = 1 if A[n]==A[m-1] else 2`.
+
+We can swap which multiset goes to `x` and `y` (factor `2`), so:
+\[
+\text{patterns} = 2 \cdot dirLow \cdot dirHigh.
+\]
+
+---
+
+**Case 3: zero middle gap** (`d = 0`).  
+Let \(B = A_{n-1} = A_n\). Let:
+- \(l\) = count of values `<B`,
+- \(e\) = count of values `=B`,
+- \(g\) = count of values `>B`.
+
+Then the minimum length equals the global range \(A_{m-1}-A_0\).
+
+There is always an optimal split “separated at \(B\)”:
+- one multiset contains all `<B` plus enough `B` to reach size `n`,
+- the other contains all `>B` plus the remaining `B`.
+
+This split is unique as multisets and contributes:
+\[
+\text{patternsA} = 2 \cdot dirLow \cdot dirHigh,
+\]
+where
+- `dirLow = 1` iff `l==0` (then it is all `B`), else `2`,
+- `dirHigh = 1` iff `g==0` (then it is all `B`), else `2`,
+and the leading `2` is swapping x/y.
+
+Additionally, if `l>0`, `g>0`, and `e>=n`, there is a second optimal split:
+- one coordinate multiset is **all `B`** (range 0),
+- the other uses all remaining elements (and thus contains both extremes, range = global range).
+
+This contributes:
+- `2` choices for whether `x` or `y` is constant,
+- `2` choices for direction of the non-constant coordinate,
+so `+4` patterns.
+
+Therefore:
+\[
+\text{patterns} = \text{patternsA} + \begin{cases}
+4 & \text{if } e\ge n \text{ and } l>0 \text{ and } g>0,\\
+0 & \text{otherwise}.
+\end{cases}
+\]
+
+---
+
+Finally:
+\[
+\boxed{\text{ways} = \text{patterns} \cdot \text{baseWays} \bmod (10^9+7)}.
+\]
+
+---
+
+### Complexity
+Per test case: sorting `O(2n log(2n))` and linear frequency counting.  
+Overall: \(O(S\log S)\) where \(S=\sum(2n)\le 2\cdot 10^5\).
+
+---
+
+## Code (C++17)
+
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+static const long long MOD = 1000000007LL;
+
+struct FactTable {
+    vector<long long> fact{1}; // fact[0] = 1
+    void ensure(int n) {
+        int cur = (int)fact.size() - 1;
+        if (cur >= n) return;
+        fact.resize(n + 1);
+        for (int i = cur + 1; i <= n; i++) {
+            fact[i] = fact[i - 1] * i % MOD;
+        }
+    }
+};
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int t;
+    cin >> t;
+
+    FactTable F;
+
+    while (t--) {
+        int n;
+        cin >> n;
+        int m = 2 * n;
+
+        vector<long long> A(m);
+        for (int i = 0; i < m; i++) cin >> A[i];
+        sort(A.begin(), A.end());
+
+        // Minimum length
+        long long minLen = (A[n - 1] - A[0]) + (A[m - 1] - A[n]);
+
+        // Precompute factorials up to 2n
+        F.ensure(m);
+
+        // baseWays = product over distinct values v of (count(v)!) mod MOD
+        long long baseWays = 1;
+        for (int i = 0; i < m; ) {
+            int j = i;
+            while (j < m && A[j] == A[i]) j++;
+            int cnt = j - i;
+            baseWays = baseWays * F.fact[cnt] % MOD;
+            i = j;
+        }
+
+        long long patterns = 0;
+
+        if (A[0] == A[m - 1]) {
+            // All equal: only one value-pattern (baseWays = (2n)!)
+            patterns = 1;
+        } else if (A[n] > A[n - 1]) {
+            // Strict middle gap: split is unique up to swapping x/y
+            int dirLow  = (A[0] == A[n - 1]) ? 1 : 2;
+            int dirHigh = (A[n] == A[m - 1]) ? 1 : 2;
+            patterns = 2LL * dirLow % MOD * dirHigh % MOD;
+        } else {
+            // Zero middle gap: B = A[n-1] = A[n]
+            long long B = A[n - 1];
+
+            int l = (int)(lower_bound(A.begin(), A.end(), B) - A.begin()); // count of <B
+            int r = (int)(upper_bound(A.begin(), A.end(), B) - A.begin()); // first index >B
+            int e = r - l;                // count of =B
+            int g = m - r;                // count of >B
+
+            int dirLow  = (l == 0) ? 1 : 2;
+            int dirHigh = (g == 0) ? 1 : 2;
+
+            // Type A: separated at B, includes swapping x/y
+            patterns = 2LL * dirLow % MOD * dirHigh % MOD;
+
+            // Type B: one coordinate group is all B (adds new patterns only if both sides exist)
+            if (e >= n && l > 0 && g > 0) {
+                patterns = (patterns + 4) % MOD;
+            }
+        }
+
+        long long ways = patterns * baseWays % MOD;
+        cout << minLen << " " << ways << "\n";
+    }
+
+    return 0;
+}
+```

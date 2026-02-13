@@ -1,0 +1,129 @@
+**Problem Statement**
+You are given an integer sequence `a` of length `2n`. You must split these `2n` numbers into `n` pairs; each pair becomes the coordinates of one point `(x, y)` on the plane. Every number from the sequence must be used exactly once as either an `x`-coordinate or a `y`-coordinate. (Different points are allowed to coincide.)
+
+After forming the `n` points, you must choose a path that:
+- starts at one of the points,
+- ends at one of the points,
+- visits all `n` points at least once.
+
+The length of the path is the sum of Manhattan distances between consecutive visited points. The Manhattan distance between points `(x1, y1)` and `(x2, y2)` is:
+`|x1 - x2| + |y1 - y2|`.
+
+Your task is to form the points and output an order to visit them so that the total path length is minimized.
+
+**Input Format**
+- The first line contains an integer `t` (`1 ≤ t ≤ 100`) — the number of test cases.
+- For each test case:
+  - The first line contains an integer `n` (`2 ≤ n ≤ 100`) — the number of points.
+  - The second line contains `2n` integers `a1, a2, ..., a2n` (`0 ≤ ai ≤ 1000`).
+
+**Output Format**
+For each test case:
+- Print one integer — the minimum possible path length.
+- Then print `n` lines. The `i`-th of these lines must contain two integers `xi yi` — the coordinates of the point visited in the `i`-th position of your path.
+
+If multiple optimal answers exist, print any.
+
+**Examples**
+Sample Input 1:
+```
+2
+2
+15 1 10 5
+3
+10 30 20 20 30 10
+```
+
+Sample Output 1:
+```
+9
+10 1
+15 5
+20
+20 20
+10 30
+10 30
+```
+
+**Editorial**
+Consider the path as visiting points `(x1, y1) -> (x2, y2) -> ... -> (xn, yn)`. Its length is
+\[
+\sum_{i=2}^{n} (|x_i-x_{i-1}| + |y_i-y_{i-1}|) \;=\; \sum_{i=2}^{n}|x_i-x_{i-1}| \;+\; \sum_{i=2}^{n}|y_i-y_{i-1}|.
+\]
+So the total length is the sum of two independent 1D path lengths: one on the `x` coordinates and one on the `y` coordinates.
+
+1) **Best order for fixed sets of x’s and y’s**
+
+Suppose we already decided which `n` numbers are used as `x` coordinates and which `n` numbers are used as `y` coordinates.  
+To minimize \(\sum |x_i-x_{i-1}|\), it is optimal to visit the `x` values in nondecreasing order; then the 1D length becomes `max(x) - min(x)` (the sum telescopes). The same holds for `y`.
+
+Thus, for a fixed split into x’s and y’s, the optimal path length equals:
+\[
+(\max x - \min x) + (\max y - \min y).
+\]
+
+2) **How to split the 2n numbers into x’s and y’s**
+
+Sort the entire array: `a1 ≤ a2 ≤ ... ≤ a2n` (1-indexed).
+
+Among the four extrema `min x`, `max x`, `min y`, `max y`, one minimum must be `a1` and one maximum must be `a2n`. The remaining minimum must be small enough to be the minimum of a group of size `n`, so it cannot exceed `a_{n+1}`. Similarly, the remaining maximum must be large enough, so it is at least `a_n`.
+
+Therefore, any solution has length at least:
+\[
+(a_{2n} - a_1) + (a_n - a_{n+1}).
+\]
+
+3) **Construction achieving the bound**
+
+Take:
+- `x` coordinates = the first `n` sorted values `a1..a_n`,
+- `y` coordinates = the last `n` sorted values `a_{n+1}..a_{2n}`,
+
+and visit points in order:
+\[
+(a_1, a_{n+1}), (a_2, a_{n+2}), \dots, (a_n, a_{2n}).
+\]
+
+Then `x` is nondecreasing and `y` is also nondecreasing, so the path length is:
+\[
+(a_n - a_1) + (a_{2n} - a_{n+1}),
+\]
+which equals the lower bound above, hence it is optimal.
+
+Implementation detail: in 0-indexing with sorted `A`:
+- answer = `(A[n-1]-A[0]) + (A[2n-1]-A[n])`,
+which can also be computed as \(\sum_{i=1}^{2n-1, i\neq n} (A[i]-A[i-1])\).
+
+**Code**
+```cpp
+#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+
+    int t;
+    cin >> t;
+    while (t--) {
+        int n;
+        cin >> n;
+        vector<int> A(2 * n);
+        for (int i = 0; i < 2 * n; i++) cin >> A[i];
+
+        sort(A.begin(), A.end());
+
+        long long ans = 0;
+        for (int i = 1; i < 2 * n; i++) {
+            if (i == n) continue;          // skip the gap between the two halves
+            ans += A[i] - A[i - 1];
+        }
+
+        cout << ans << "\n";
+        for (int i = 0; i < n; i++) {
+            cout << A[i] << " " << A[i + n] << "\n";
+        }
+    }
+    return 0;
+}
+```

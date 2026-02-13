@@ -1,0 +1,245 @@
+**1. Problem Understanding**
+
+For each test case, we are given $2n$ gear-cores with values $b_1,b_2,\dots,b_{2n}$. Even if some values are equal, gear-cores are **distinct** because their input indices differ.
+
+We must place each gear-core into exactly one of the $2n$ labeled slots:
+
+- Amber slots: $A_1,\dots,A_n$
+- Azure slots: $Z_1,\dots,Z_n$
+
+The checkpoints are visited in order $1 \rightarrow 2 \rightarrow \dots \rightarrow n$. The total energy of a placement is:
+
+$$\sum_{i=2}^n \left(|A_i-A_{i-1}| + |Z_i-Z_{i-1}|\right).$$
+
+For each test case we must output:
+
+1. the minimum achievable total energy;
+2. the number of distinct placements achieving that minimum, modulo $10^9+7$.
+
+A crucial observation is that the total energy splits into the sum of an Amber-only term and an Azure-only term.
+
+---
+
+**2. Optimal Approach**
+
+**Step 1: Reduce each dial to a 1D range problem**
+
+For any multiset $T$ of size $n$, the minimum possible value of $\sum_{i=2}^n |t_i-t_{i-1}|$ over all orderings equals:
+
+$$\max(T) - \min(T),$$
+
+achieved by sorting $T$ nondecreasing (or nonincreasing). Therefore, if we split the $2n$ values into two groups $X$ and $Y$ of size $n$, the best achievable total energy for that split is:
+
+$$(\max(X)-\min(X)) + (\max(Y)-\min(Y)).$$
+
+So we must minimize the sum of the two ranges.
+
+**Step 2: Compute the minimum energy from the sorted array**
+
+Sort all $2n$ values:
+
+$$S_0 \le S_1 \le \dots \le S_{2n-1}.$$
+
+Then the minimum total energy is:
+
+$$\text{minEnergy} = (S_{n-1}-S_0) + (S_{2n-1}-S_n).$$
+
+This is achieved by taking one dial’s multiset as the $n$ smallest values and the other dial’s multiset as the $n$ largest values.
+
+**Step 3: Count optimal placements**
+
+Counting is done as:
+
+$$\text{ways} = \text{patterns} \cdot \text{baseWays} \bmod (10^9+7).$$
+
+- `baseWays`: accounts for distinct gear-cores with equal values. If value $v$ appears $\text{cnt}(v)$ times, those occurrences can permute among slots containing $v$ in $\text{cnt}(v)!$ ways:
+  $$\text{baseWays}=\prod_v \text{cnt}(v)! \pmod{10^9+7}.$$
+
+- `patterns`: counts the number of optimal value-layouts when equal values are considered indistinguishable. This depends on whether there is a strict gap between $S_{n-1}$ and $S_n$ and on whether each dial group is constant (which collapses the “two directions” into one). The implementation follows the case analysis used in the provided reference solution.
+
+---
+
+**3. Code**
+```cpp
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <vector>
+
+static const int64_t kMod = 1000000007LL;
+
+/**
+ * @brief Stores factorials modulo kMod and extends the table on demand.
+ */
+class FactorialTable {
+public:
+    /**
+     * @brief Ensures factorials up to maximumValue are precomputed.
+     *
+     * @param maximumValue The largest value for which factorial is needed.
+     */
+    void ensureSize(int maximumValue) {
+        if (maximumValue < 0) {
+            return;
+        }
+        if (static_cast<int>(factorials.size()) > maximumValue) {
+            return;
+        }
+        int previousMaximum = static_cast<int>(factorials.size()) - 1;
+        factorials.resize(maximumValue + 1);
+        for (int currentValue = previousMaximum + 1; currentValue <= maximumValue; currentValue++) {
+            factorials[currentValue] = factorials[currentValue - 1] * currentValue % kMod;
+        }
+    }
+
+    /**
+     * @brief Returns value! modulo kMod.
+     *
+     * @param value A non-negative integer.
+     * @return The factorial of value modulo kMod.
+     */
+    int64_t getFactorial(int value) const {
+        return factorials[value];
+    }
+
+    /**
+     * @brief Constructs a factorial table with factorial(0) = 1.
+     */
+    FactorialTable() : factorials(1, 1) {}
+
+private:
+    std::vector<int64_t> factorials;
+};
+
+/**
+ * @brief Multiplies two values modulo kMod.
+ *
+ * @param leftValue The first factor.
+ * @param rightValue The second factor.
+ * @return (leftValue * rightValue) modulo kMod.
+ */
+static int64_t multiplyModulo(int64_t leftValue, int64_t rightValue) {
+    return (leftValue % kMod) * (rightValue % kMod) % kMod;
+}
+
+/**
+ * @brief Reads input, solves each test case, and prints results.
+ *
+ * @return 0 on successful execution.
+ */
+int main() {
+    std::ios::sync_with_stdio(false);
+    std::cin.tie(nullptr);
+
+    int testCaseCount = 0;
+    std::cin >> testCaseCount;
+
+    FactorialTable factorialTable;
+
+    for (int testCaseIndex = 0; testCaseIndex < testCaseCount; testCaseIndex++) {
+        int checkpointCount = 0;
+        std::cin >> checkpointCount;
+
+        int totalValueCount = 2 * checkpointCount;
+        std::vector<int64_t> sortedValues(totalValueCount);
+
+        for (int valueIndex = 0; valueIndex < totalValueCount; valueIndex++) {
+            std::cin >> sortedValues[valueIndex];
+        }
+        std::sort(sortedValues.begin(), sortedValues.end());
+
+        int leftHalfLastIndex = checkpointCount - 1;
+        int rightHalfFirstIndex = checkpointCount;
+        int lastIndex = totalValueCount - 1;
+
+        int64_t minEnergy = (sortedValues[leftHalfLastIndex] - sortedValues[0]) +
+                            (sortedValues[lastIndex] - sortedValues[rightHalfFirstIndex]);
+
+        factorialTable.ensureSize(totalValueCount);
+
+        int64_t baseWays = 1;
+        int runStartIndex = 0;
+        while (runStartIndex < totalValueCount) {
+            int runEndIndex = runStartIndex;
+            while (runEndIndex < totalValueCount && sortedValues[runEndIndex] == sortedValues[runStartIndex]) {
+                runEndIndex++;
+            }
+            int multiplicity = runEndIndex - runStartIndex;
+            baseWays = multiplyModulo(baseWays, factorialTable.getFactorial(multiplicity));
+            runStartIndex = runEndIndex;
+        }
+
+        int64_t patterns = 0;
+
+        if (sortedValues[0] == sortedValues[lastIndex]) {
+            patterns = 1;
+        } else if (sortedValues[rightHalfFirstIndex] > sortedValues[leftHalfLastIndex]) {
+            int64_t lowDirections = (sortedValues[0] == sortedValues[leftHalfLastIndex]) ? 1 : 2;
+            int64_t highDirections = (sortedValues[rightHalfFirstIndex] == sortedValues[lastIndex]) ? 1 : 2;
+            patterns = multiplyModulo(2, multiplyModulo(lowDirections, highDirections));
+        } else {
+            int64_t boundaryValue = sortedValues[leftHalfLastIndex];
+
+            int lowerBoundIndex = static_cast<int>(
+                std::lower_bound(sortedValues.begin(), sortedValues.end(), boundaryValue) - sortedValues.begin()
+            );
+            int upperBoundIndex = static_cast<int>(
+                std::upper_bound(sortedValues.begin(), sortedValues.end(), boundaryValue) - sortedValues.begin()
+            );
+
+            int countLessThanBoundary = lowerBoundIndex;
+            int countEqualToBoundary = upperBoundIndex - lowerBoundIndex;
+            int countGreaterThanBoundary = totalValueCount - upperBoundIndex;
+
+            int64_t lowDirections = (countLessThanBoundary == 0) ? 1 : 2;
+            int64_t highDirections = (countGreaterThanBoundary == 0) ? 1 : 2;
+
+            patterns = multiplyModulo(2, multiplyModulo(lowDirections, highDirections));
+
+            bool extraFamilyExists = (countEqualToBoundary >= checkpointCount) &&
+                                     (countLessThanBoundary > 0) &&
+                                     (countGreaterThanBoundary > 0);
+            if (extraFamilyExists) {
+                patterns = (patterns + 4) % kMod;
+            }
+        }
+
+        int64_t ways = multiplyModulo(patterns, baseWays);
+        std::cout << minEnergy << " " << ways << "\n";
+    }
+
+    return 0;
+}
+```
+
+**4. Code Explanation**
+
+- The program sorts the $2n$ values into `sortedValues`.
+- It computes the minimum energy using the closed form:
+  $$\text{minEnergy} = (S_{n-1}-S_0) + (S_{2n-1}-S_n),$$
+  implemented via indices `leftHalfLastIndex = n - 1` and `rightHalfFirstIndex = n`.
+- It computes `baseWays` by scanning the sorted array in runs of equal values and multiplying by `multiplicity!` modulo $10^9+7`. This accounts for the fact that equal-valued gear-cores are distinct by input index.
+- It computes `patterns` (the number of optimal indistinguishable value-layouts) using three cases:
+  1. All values equal: `patterns = 1`.
+  2. Strict gap (`sortedValues[n] > sortedValues[n-1]`): the optimal low/high split is forced up to swapping dials, and each half contributes 1 or 2 monotone directions depending on whether it is constant.
+  3. Zero gap (`sortedValues[n] == sortedValues[n-1]`): it counts how many values are less than, equal to, and greater than the boundary value using `lower_bound` and `upper_bound`, applies the main family’s count, and conditionally adds the extra `+4` family.
+- Finally, it prints `minEnergy` and `ways = patterns * baseWays mod 1e9+7`.
+
+To see the flow on input, note that the sorting step fixes the critical order statistics $S_0,S_{n-1},S_n,S_{2n-1}$ used for `minEnergy`, and the same sorted list is scanned to compute multiplicities for `baseWays`.
+
+---
+
+**5. Time and Space Complexity**
+
+Let $m=2n$ for a test case.
+
+- Time complexity: $O(m \log m)$ due to sorting; the multiplicity scan and boundary counting are $O(m)$.
+- Space complexity: $O(m)$ to store and sort `sortedValues`, plus $O(m)$ for factorial precomputation up to the maximum $m$ encountered.
+
+Given $\sum m \le 2 \cdot 10^5$, this fits comfortably.
+
+---
+
+**6. Conclusion**
+
+The solution works by reducing each dial’s optimal travel cost to the range of its assigned values, deriving a closed-form minimum energy from the sorted order statistics, and counting optimal placements via (1) factorial multiplicities of duplicate values and (2) a small case analysis around the middle boundary. This achieves the required efficiency while correctly counting distinct gear-core placements.

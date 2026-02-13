@@ -1,0 +1,74 @@
+
+You are an expert competitive programmer. 
+You will be provided with a problem statement, first analyze the problem, then provide your solution in C++. 
+Consider edge cases, time complexity, and space complexity. 
+Make sure your solution handles all constraints mentioned in the problem. 
+Your final solution should be a complete, compilable C++ program in a cpp codeblock.
+
+**Twin Dial Route**
+
+You have to build a route with $n$ checkpoints visited in fixed order:
+$$C_1 \rightarrow C_2 \rightarrow \dots \rightarrow C_n.$$
+
+Each checkpoint $C_i$ has two dial slots:
+
+- Amber slot $A_i$
+- Azure slot $Z_i$
+
+You are given $2n$ numbered gear-cores $b_1,b_2,\dots,b_{2n}$. Even if some values are equal, gear-cores are considered **distinct** because their input indices differ.
+
+You must place every gear-core into **exactly one** of the $2n$ slots $\{A_1,\dots,A_n,Z_1,\dots,Z_n\}$, so after placement each checkpoint $C_i$ has a pair $(A_i,Z_i)$.
+
+For each $i=2,3,\dots,n$, the travel energy from checkpoint $C_{i-1}$ to $C_i$ is:
+$$|A_i-A_{i-1}| + |Z_i-Z_{i-1}|.$$
+
+The **total energy** is the sum of these values over all consecutive pairs.
+
+For each test case, output:
+
+1. the minimum possible total energy;
+2. the number of distinct placements achieving this minimum, modulo $10^9+7$.
+
+Two placements are considered different if there exists a gear-core $b_k$ that is assigned to a different slot.
+
+**Input Format:-**
+
+The first line contains an integer $t$ — the number of test cases.
+
+For each test case:
+- The first line contains an integer $n$ ($n \ge 2$).
+- The second line contains $2n$ integers $b_1,b_2,\dots,b_{2n}$.
+
+**Output Format:-**
+
+For each test case, print one line:
+```
+min_energy ways
+```
+where `ways` is taken modulo $10^9+7$.
+
+**Constraints:-**
+
+- $1 \le t \le 2 \cdot 10^5$
+- $2 \le n$
+- $0 \le b_i \le 10^9$
+- $\sum (2n)$ over all test cases $\le 2 \cdot 10^5$
+
+**Examples:-**
+ - **Input:**
+```
+3
+2
+1 3 5 7
+3
+1 2 2 2 3 4
+2
+5 5 5 5
+```
+
+ - **Output:**
+```
+4 8
+3 72
+0 24
+```

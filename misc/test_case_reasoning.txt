@@ -1,0 +1,33 @@
+### 1) Input range boundaries
+- **Minimum size:** `n = 2` (only one edge). This is where many “for i=2..n-1” style loops, DP base cases, and counting formulas commonly break.
+- **Maximum aggregate size:** one test where `2n` is near `2e5` (so `n≈1e5`) to ensure time/memory are fine with sorting and factorial/invfactorial precomputation.
+- **Maximum number of tests:** `t` near `2e5` with very small `n` (e.g., all `n=2`) to stress fast I/O and per-test reinitialization overhead.
+- **Value extremes:** include `b_i = 0` and `b_i = 1e9` to push absolute differences. Total energy can be about `2*(n-1)*1e9 ≈ 2e14`, requiring 64-bit.
+
+### 2) Structural edge cases
+(There is **no empty case** since `n ≥ 2`.)
+
+- **All values equal:** every placement yields total energy `0`. The number of optimal placements should be exactly **(2n)!** (cores are distinct by index), which catches solutions that mistakenly treat equal values as indistinguishable or undercount permutations heavily.
+- **Two-value multiset with high multiplicity:**
+  - If there are exactly `n` copies of `x` and `n` copies of `y` (`x≠y`), minimum energy can be `0` by making one dial all `x` and the other all `y` (two possible dial choices). Great for validating counting with duplicates.
+  - If counts are unbalanced (e.g., `n+1` of `x`), energy `0` becomes impossible; this tests that solutions don’t assume “duplicate-heavy ⇒ 0”.
+- **Duplicates concentrated around “median” values:** many equal elements near where an optimal split/assignment boundary would lie (after sorting). This creates lots of distinct-by-index optimal placements and catches undercounting due to collapsing duplicates.
+- **All distinct values:** validates that counting doesn’t accidentally introduce duplicate-handling factors and that min-energy logic doesn’t rely on equalities.
+- **Different input orders (random / sorted / reverse):** correct solutions must depend only on the multiset, not input order. This catches accidental reliance on original indices/ordering.
+
+### 3) Stress conditions (worst-case patterns)
+- **Large `n` with many duplicates:** e.g., only a few distinct values repeated many times. This stresses combinatorics (factorials, multinomial-style counting) and modulo arithmetic, where the number of optimal placements can be enormous.
+- **Large `n` all distinct:** stresses performance and correctness of the min-energy computation without any simplifying equalities.
+- **“Zigzag” value sets (many lows and highs):** as a multiset (input order irrelevant), these are good at breaking naive greedy pairing or heuristics that locally minimize adjacent differences.
+- **Instances with multiple optimal configurations:** typically produced by duplicate values and symmetry; these test correct tie-handling (summing ways over multiple optimal splits/arrangements), not just finding one optimum.
+
+### 4) Common implementation mistakes to target
+- **Treating equal-valued cores as identical:** invalid here because cores are distinct by index; swapping two equal values between slots changes the placement and must be counted.
+- **Over/under-counting due to “only 2 monotone orders” thinking:**  
+  For a *fixed multiset assigned to one dial*, arranging it in nondecreasing/nonincreasing order minimizes the dial’s contribution; however, with duplicates there can be many more than 2 optimal permutations (because equal elements can be permuted freely). Tests with constant dials (or heavy duplicates) expose incorrect `*2` factors and similar issues.
+- **64-bit overflow in energy:** must use `int64`/`long long`.
+- **Modulo pitfalls:** forgetting modulo at intermediate multiplication, using factorial arrays too small (need up to `2*max(n)` over all tests), or not handling large `t` efficiently.
+- **Off-by-one / indexing bugs:** especially visible at `n=2`, and when many duplicates make boundaries ambiguous.
+
+### 5) Invalid input
+- Not applicable: inputs are guaranteed to satisfy constraints, so no invalid-input tests are necessary.
